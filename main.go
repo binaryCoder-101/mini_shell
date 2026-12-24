@@ -10,12 +10,25 @@ import (
 
 func main() {
 
+	reader := bufio.NewReader(os.Stdin)
+
 	for {
 		fmt.Fprint(os.Stdout, "$ ")
 
-		userInput, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		userInput, err := reader.ReadString('\n')
 
-		userInputSlice := strings.Fields(userInput[:len(userInput)-1])
+		// Ctrl+D, or the end of piped input
+		if err != nil && userInput == "" {
+			fmt.Println()
+			return
+		}
+
+		userInputSlice := strings.Fields(userInput)
+
+		if len(userInputSlice) == 0 {
+			continue
+		}
+
 		command := userInputSlice[0]
 		arguments := userInputSlice[1:]
 
@@ -25,6 +38,10 @@ func main() {
 		case "echo":
 			fmt.Println(strings.Join(arguments, " "))
 		case "type":
+			if len(arguments) == 0 {
+				break
+			}
+
 			if isBuiltin(arguments[0], builtinCommands) {
 				fmt.Println(arguments[0] + " is a shell builtin")
 			} else if path, err := exec.LookPath(arguments[0]); err == nil {
@@ -40,7 +57,11 @@ func main() {
 			}
 			fmt.Println(dir)
 		case "cd":
-			path := arguments[0]
+			path := "~"
+
+			if len(arguments) > 0 {
+				path = arguments[0]
+			}
 
 			if path == "~" {
 				if homePath, err := os.UserHomeDir(); err != nil {
@@ -51,7 +72,7 @@ func main() {
 			}
 
 			if err := os.Chdir(path); err != nil {
-				fmt.Println("cd: " + arguments[0] + ": No such file or directory")
+				fmt.Println("cd: " + path + ": No such file or directory")
 			}
 		case "exit":
 			os.Exit(0)
